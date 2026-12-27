@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -91,7 +88,7 @@ fun PadScreen(modifier: Modifier = Modifier, send: (JSONObject) -> Unit = { Link
     // The way the device is held, not the room left: opening the keyboard must not move everything.
     val beside = LocalConfiguration.current.run { orientation == Configuration.ORIENTATION_LANDSCAPE && screenWidthDp >= 600 }
     val keys: @Composable (List<List<String>>, Modifier) -> Unit = { rows, place ->
-        Column(place, Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+        Column(place, Arrangement.spacedBy(6.dp)) {
             for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (label in row) {
                     val held = MODIFIERS[label]
@@ -102,16 +99,16 @@ fun PadScreen(modifier: Modifier = Modifier, send: (JSONObject) -> Unit = { Link
         }
     }
     Row(modifier, Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f).fillMaxWidth().glass().pointerInput(Unit) { touchpad(send) }, Alignment.Center) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(gap)) {
+            Box(Modifier.weight(1f).fillMaxWidth().card().pointerInput(Unit) { touchpad(send) }, Alignment.Center) {
                 Text(
                     "Un doigt : pointeur · toucher : clic\nDeux doigts : défilement · toucher : clic droit\nToucher puis glisser : déplacer",
                     Modifier.alpha(0.55f).padding(20.dp), color = Quiet, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
                 )
             }
-            Row(Modifier.height(52.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(48.dp), Arrangement.spacedBy(8.dp)) {
                 for ((which, label) in listOf(LEFT to "Clic gauche", RIGHT to "Clic droit")) Box(
-                    Modifier.weight(1f).height(52.dp).glass(RoundedCornerShape(16.dp)).pointerInput(which) {
+                    Modifier.weight(1f).height(48.dp).control().pointerInput(which) {
                         // Held, it can drag while another finger moves the pointer.
                         awaitEachGesture {
                             awaitFirstDown()
@@ -131,13 +128,13 @@ fun PadScreen(modifier: Modifier = Modifier, send: (JSONObject) -> Unit = { Link
             }
             if (!beside) keys(ROWS, Modifier)
         }
-        if (beside) keys(BLOCK, Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()))
+        if (beside) Box(Modifier.width(280.dp).fillMaxHeight(), Alignment.Center) { Fit { keys(BLOCK, Modifier) } }
     }
 }
 
 @Composable
 private fun Key(label: String, lit: Boolean, modifier: Modifier, onClick: () -> Unit) = Box(
-    modifier.height(44.dp).glass(RoundedCornerShape(12.dp), lit).clickable(role = Role.Button, onClick = onClick), Alignment.Center,
+    modifier.height(48.dp).control(lit = lit).clickable(role = Role.Button, onClick = onClick), Alignment.Center,
 ) { Text(label, fontSize = if (label.length == 1) 19.sp else 13.sp, maxLines = 1, softWrap = false) }
 
 /** Something is always written in the hidden field: Android says nothing of a deletion in an empty one. */
@@ -167,7 +164,7 @@ private fun TypingButton(onText: (String) -> Unit) {
                 field = filler()
             },
         )
-        RoundButton(R.drawable.ic_keyboard, if (typing) "Fermer le clavier" else "Ouvrir le clavier", size = 52.dp, lit = typing) {
+        RoundButton(R.drawable.ic_keyboard, if (typing) "Fermer le clavier" else "Ouvrir le clavier", size = 48.dp, lit = typing) {
             if (typing) manager.clearFocus() else {
                 focus.requestFocus()
                 keyboard?.show()

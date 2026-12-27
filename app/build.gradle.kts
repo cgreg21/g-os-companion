@@ -11,8 +11,8 @@ android {
         minSdk = 29
         // 37 would ask for one more permission to reach the local network.
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     buildTypes {
         release {

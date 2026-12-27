@@ -5,11 +5,14 @@ package fr.gos.companion
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
 import java.net.Inet4Address
 
 /** Finds the paired computer on the local network when its address has changed. */
 class Discovery(context: Context) {
     private val manager = context.getSystemService(NsdManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
     private var search: Search? = null
 
     fun find(fingerprint: String, found: (String, Int) -> Unit) {
@@ -24,10 +27,11 @@ class Discovery(context: Context) {
 
     private inner class Search(private val fingerprint: String, private val found: (String, Int) -> Unit) : NsdManager.DiscoveryListener {
         override fun onServiceFound(service: NsdServiceInfo) {
-            // Android refuses a second question while one is open: the search starts again at the next try.
-            runCatching { manager.resolveService(service, Resolved()) }
+            runCatching { manager.resolveService(service, Resolved()) }.onFailure { again() }
         }
-        override fun onStartDiscoveryFailed(type: String, error: Int) { search = null }
+        override fun onStartDiscoveryFailed(type: String, error: Int) { main.post { if (search === this) search = null } }
+        /** Android answers one question at a time: the search is closed, and starts again at the next try of the link. */
+        private fun again() { main.post { if (search === this) stop() } }
         override fun onStopDiscoveryFailed(type: String, error: Int) = Unit
         override fun onDiscoveryStarted(type: String) = Unit
         override fun onDiscoveryStopped(type: String) = Unit
@@ -40,7 +44,7 @@ class Discovery(context: Context) {
                 val host = service.host as? Inet4Address ?: return
                 if (id == fingerprint) found(host.hostAddress ?: return, service.port)
             }
-            override fun onResolveFailed(service: NsdServiceInfo, error: Int) = Unit
+            override fun onResolveFailed(service: NsdServiceInfo, error: Int) = again()
         }
     }
 }

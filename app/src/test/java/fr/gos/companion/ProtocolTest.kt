@@ -22,7 +22,8 @@ class ProtocolTest {
 
     @Test fun `a message only changes its sections`() {
         val first = PcState().with(JSONObject("""{"t":"state","audio":{"volume":0.5,"muted":true},"power":{"percent":80,"charging":true},"active":["audio:mute"],"system":{"cpu":null,"memory":40}}"""), 5)
-        assertEquals(PcState(Audio(0.5f, true), null, Power(80, true), Load(null, 40), null, setOf("audio:mute")), first)
+        val load = Load(null, 40, at = 5)
+        assertEquals(PcState(Audio(0.5f, true), null, Power(80, true), load, null, setOf("audio:mute"), history = listOf(load)), first)
         val next = first.with(JSONObject("""{"t":"state","power":null,"media":{"title":"A","position":null,"length":10}}"""), 9)
         assertNull(next.power)
         assertEquals(first.audio, next.audio)

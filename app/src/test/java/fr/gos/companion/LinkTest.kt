@@ -64,6 +64,15 @@ class LinkTest {
         Link.onClip = { clip = it }
         Link.send(message("clip"))
         until("presse-papiers") { clip == "du PC" }
+        assertEquals("fond", Link.state.wallpaper)
+        assertTrue(runBlocking { Link.read("wallpaper", "id" to "fond") }!!.size > 100)
+        assertEquals("Firefox", Link.appDecks.single().app.title)
+
+        // The server stops, then comes back: the screen keeps what it shows, and the link is there again by itself.
+        Link.send(message("text", "s" to "coupe"))
+        until("coupure") { Link.status == Status.RESUMING }
+        assertEquals(0.4f, Link.state.audio!!.volume, 0.001f)
+        until("reprise") { Link.status == Status.ONLINE }
         Link.send(message("text", "s" to "retire-moi"))
         until("refus") { Link.status == Status.REFUSED }
         assertTrue(runCatching { Link.upload("x", ByteArray(1).toRequestBody()) }.exceptionOrNull() is IOException)

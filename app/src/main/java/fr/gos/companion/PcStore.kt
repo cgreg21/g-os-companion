@@ -8,6 +8,7 @@ class CompanionApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Link.start(this)
+        Backdrop.start(this)
     }
 }
 

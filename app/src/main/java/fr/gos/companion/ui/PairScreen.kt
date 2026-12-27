@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,8 +24,8 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import fr.gos.companion.Link
 import fr.gos.companion.readPairCode
-import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlinx.coroutines.launch
 
 private val STEPS = listOf(
     "Sur le PC, ouvrez les préférences de G-OS, page Outils.",
@@ -60,7 +58,7 @@ fun PairScreen(refused: Boolean, modifier: Modifier = Modifier) {
         }
     }
     Box(modifier.fillMaxSize(), Alignment.Center) {
-        Card(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Fit(Modifier.widthIn(max = 480.dp)) { Card(Modifier.fillMaxWidth()) {
             Title("G-OS Compagnon")
             Text(if (refused) "Ce PC n’accepte plus cet appareil. Associez-le de nouveau." else "Associez cet appareil à votre PC.", Modifier.padding(top = 6.dp, bottom = 14.dp), color = Accent)
             STEPS.forEachIndexed { index, step -> Text("${index + 1}. $step", Modifier.padding(vertical = 4.dp)) }
@@ -69,6 +67,6 @@ fun PairScreen(refused: Boolean, modifier: Modifier = Modifier) {
                 error = null
                 scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false).setPrompt("Visez le code affiché sur le PC"))
             }, Modifier.fillMaxWidth().padding(top = 16.dp), enabled = !busy) { Text(if (busy) "Association…" else "Scanner le code") }
-        }
+        } }
     }
 }
