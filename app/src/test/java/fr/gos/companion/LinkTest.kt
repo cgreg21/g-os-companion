@@ -2,6 +2,8 @@ package fr.gos.companion
 
 import android.app.Application
 import android.os.Looper
+import java.io.IOException
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
@@ -15,8 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.time.Duration
 
 /** The application against the real server of g-os, started by `scripts/essai-liaison.py`; skipped without it. */
 @RunWith(RobolectricTestRunner::class)
@@ -33,7 +33,10 @@ class LinkTest {
 
     private fun failure(code: PairCode): String = runBlocking { runCatching { Link.pair(code, "Essai") }.exceptionOrNull()?.message.orEmpty() }
 
-    @After fun end() = Link.release("test")
+    @After fun end() {
+        // Without the server the link was never started.
+        if (System.getenv("GOS_LINK").orEmpty().isNotEmpty()) Link.release("test")
+    }
 
     @Test fun `pairs, follows, sends, and is refused once removed`() {
         val link = System.getenv("GOS_LINK").orEmpty()

@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -26,16 +30,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -46,6 +54,7 @@ import fr.gos.companion.Pc
 import fr.gos.companion.PcState
 import fr.gos.companion.R
 import fr.gos.companion.Status
+import fr.gos.companion.Updates
 
 private enum class Page(val label: String, @param:DrawableRes val icon: Int) {
     REMOTE("Bureau", R.drawable.ic_home), DECK("Deck", R.drawable.ic_grid_view), PAD("Pavé", R.drawable.ic_touch_app), SEND("Envoyer", R.drawable.ic_send)
@@ -59,11 +68,15 @@ private val TWO_PANES = 840.dp
 @Composable
 fun App(onFull: (Boolean) -> Unit) = AppContent(Link.pc, Link.status, Link.state, Link.deck, onFull)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppContent(pc: Pc?, status: Status, state: PcState, deck: List<DeckButton>, onFull: (Boolean) -> Unit, first: Int = 0) = GosTheme {
     var index by rememberSaveable { mutableIntStateOf(first) }
     var full by rememberSaveable { mutableStateOf(false) }
     val page = Page.entries[index]
+    val tools = remember { DeckTools() }
+    // The window, not the room left: the keyboard must not change the layout.
+    val height = LocalConfiguration.current.screenHeightDp.dp
     fun setFull(on: Boolean) {
         full = on
         onFull(on)
@@ -74,28 +87,46 @@ fun AppContent(pc: Pc?, status: Status, state: PcState, deck: List<DeckButton>, 
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth >= WIDE
             val panes = maxWidth >= TWO_PANES
-            if (full) return@BoxWithConstraints DeckScreen(deck, state.active, Modifier.fillMaxSize().padding(16.dp), true) { setFull(false) }
+            // A tablet held upright: the deck goes under the remote control.
+            val stacked = wide && !panes && height >= 900.dp
+            val withDeck = status == Status.ONLINE && (page == Page.DECK || page == Page.REMOTE && (panes || stacked))
+            if (full) return@BoxWithConstraints Column(Modifier.fillMaxSize().padding(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Title("Deck", Modifier.weight(1f))
+                    DeckActions(deck.isNotEmpty(), tools, true) { setFull(false) }
+                }
+                DeckScreen(deck, state.active, tools, Modifier.fillMaxSize(), true)
+            }
             Row(Modifier.fillMaxSize()) {
-                if (wide) Column(Modifier.fillMaxHeight().padding(start = 16.dp, top = 16.dp, bottom = 16.dp).glass(RoundedCornerShape(25.dp)).padding(8.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                if (wide) Column(Modifier.fillMaxHeight().padding(start = 16.dp, top = 16.dp, bottom = 16.dp).glass(RoundedCornerShape(25.dp)).padding(8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    if (height >= 500.dp) Brand(Modifier.padding(top = 10.dp))
+                    Spacer(Modifier.weight(1f))
                     for (one in Page.entries) PageButton(one, one == page, Modifier.width(74.dp)) { index = one.ordinal }
+                    Spacer(Modifier.weight(1f))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp)) {
-                    Header(pc, status)
+                    Header(page.label, pc, status) { if (withDeck) DeckActions(deck.isNotEmpty(), tools, false) { setFull(true) } }
+                    UpdateBar()
                     Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp), Alignment.TopCenter) {
                         when {
                             // The files, the pairing… stay in reach without the computer.
                             page == Page.SEND -> SendScreen(pc, Modifier.widthIn(max = 640.dp).fillMaxWidth())
                             status != Status.ONLINE -> Away(status)
-                            page == Page.DECK -> DeckScreen(deck, state.active, Modifier.fillMaxSize()) { setFull(true) }
+                            page == Page.DECK -> DeckScreen(deck, state.active, tools, Modifier.fillMaxSize())
                             page == Page.PAD -> PadScreen(Modifier.fillMaxSize())
                             panes -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                                 RemoteScreen(state, Modifier.weight(1f))
-                                DeckScreen(deck, state.active, Modifier.weight(1.1f)) { setFull(true) }
+                                DeckScreen(deck, state.active, tools, Modifier.weight(1.1f))
+                            }
+                            stacked -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                RemoteScreen(state, Modifier.fillMaxWidth())
+                                DeckScreen(deck, state.active, tools, Modifier.weight(1f))
                             }
                             else -> RemoteScreen(state, Modifier.widthIn(max = 640.dp).fillMaxWidth())
                         }
                     }
-                    if (!wide) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).glass(RoundedCornerShape(25.dp)).padding(6.dp)) {
+                    // The keyboard needs the room.
+                    if (!wide && !WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).glass(RoundedCornerShape(25.dp)).padding(6.dp)) {
                         for (one in Page.entries) PageButton(one, one == page, Modifier.weight(1f)) { index = one.ordinal }
                     }
                 }
@@ -105,11 +136,28 @@ fun AppContent(pc: Pc?, status: Status, state: PcState, deck: List<DeckButton>, 
 }
 
 @Composable
-private fun Header(pc: Pc, status: Status) = Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-    Text(buildAnnotatedString { append("G"); withStyle(SpanStyle(Accent)) { append("–") }; append("OS") }, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.05).em)
-    Spacer(Modifier.weight(1f))
-    Box(Modifier.size(7.dp).background(if (status == Status.ONLINE) Accent else Color(0xFF7A6A6C), CircleShape))
-    Text(pc.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+private fun Brand(modifier: Modifier = Modifier) =
+    Text(buildAnnotatedString { append("G"); withStyle(SpanStyle(Accent)) { append("–") }; append("OS") }, modifier, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.05).em)
+
+/** The same on every page: its name, what it offers, and the computer. */
+@Composable
+private fun Header(title: String, pc: Pc, status: Status, actions: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Title(title, Modifier.weight(1f))
+        actions()
+        Box(Modifier.padding(start = 4.dp).size(7.dp).background(if (status == Status.ONLINE) Accent else Color(0xFF7A6A6C), CircleShape))
+        Text(pc.name, Modifier.widthIn(max = 110.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+
+/** Only there when a newer version is. */
+@Composable
+private fun UpdateBar() {
+    val release = Updates.release ?: return
+    val context = LocalContext.current.applicationContext
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).glass(RoundedCornerShape(20.dp), true).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Text(Updates.said ?: "Version ${release.version} disponible", Modifier.weight(1f), fontSize = 14.sp)
+        Button({ Updates.install(context) }, enabled = !Updates.busy) { Text(if (Updates.busy) "Un instant…" else "Installer") }
+    }
 }
 
 @Composable

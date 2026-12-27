@@ -2,6 +2,7 @@ package fr.gos.companion.ui
 
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,9 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +82,8 @@ private fun run(action: String) = Link.send(message("run", "kind" to "action", "
 
 @Composable
 private fun MediaCard(media: Media?) = Card {
+    // A tall screen has room for a larger cover.
+    val side = if (LocalConfiguration.current.screenHeightDp >= 800) 124.dp else 92.dp
     if (media == null) {
         Text("Aucune lecture", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text("Lancez une musique ou une vidéo sur le PC.", color = Quiet, fontSize = 14.sp)
@@ -86,8 +93,8 @@ private fun MediaCard(media: Media?) = Card {
         value = if (media.cover == 0) null else Link.picture("cover", "n" to "${media.cover}")
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(92.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF)), Alignment.Center) {
-            cover?.let { Image(it, null, Modifier.size(92.dp), contentScale = ContentScale.Crop) } ?: Glyph(R.drawable.ic_play_arrow, null, size = 36.dp)
+        Box(Modifier.size(side).clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF)), Alignment.Center) {
+            cover?.let { Image(it, null, Modifier.size(side), contentScale = ContentScale.Crop) } ?: Glyph(R.drawable.ic_play_arrow, null, size = 36.dp)
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -118,10 +125,10 @@ private fun Position(media: Media, start: Int) {
     }
     val seconds = (start + (now - media.heardAt).coerceAtLeast(0) / 1000f).coerceIn(0f, media.length.toFloat())
     var wanted by remember(media) { mutableStateOf<Float?>(null) }
-    Slider(
+    FineSlider(
         wanted ?: seconds, { wanted = it }, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp).semantics { contentDescription = "Position" },
-        enabled = media.canSeek, valueRange = 0f..media.length.toFloat(), onValueChangeFinished = { wanted?.let { Link.send(message("seek", "s" to it.toInt())) } },
-    )
+        media.length.toFloat(), media.canSeek,
+    ) { wanted?.let { Link.send(message("seek", "s" to it.toInt())) } }
     Row {
         Text(clock((wanted ?: seconds).toInt()), color = Quiet, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
@@ -146,10 +153,7 @@ private fun Level(label: String, @DrawableRes icon: Int, value: Float, off: Bool
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (onIcon != null) RoundButton(icon, if (off) "Rétablir le son" else "Couper le son", size = 44.dp, lit = off, onClick = onIcon)
         else Box(Modifier.size(44.dp), Alignment.Center) { Glyph(icon, null) }
-        Slider(
-            shown, { held = true; shown = it; onChange(it) }, Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = label },
-            onValueChangeFinished = { held = false },
-        )
+        FineSlider(shown, { held = true; shown = it; onChange(it) }, Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = label }) { held = false }
         Text("${(shown * 100).toInt()} %", Modifier.width(48.dp), color = Quiet, fontSize = 13.sp, textAlign = TextAlign.End)
     }
 }
@@ -157,7 +161,7 @@ private fun Level(label: String, @DrawableRes icon: Int, value: Float, off: Bool
 @Composable
 private fun Toggle(label: String, @DrawableRes icon: Int, lit: Boolean, modifier: Modifier, onClick: () -> Unit) =
     Column(
-        modifier.glass(RoundedCornerShape(20.dp), lit).clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        modifier.glass(RoundedCornerShape(20.dp), lit).clickable(role = Role.Button, onClick = onClick).padding(vertical = 16.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Glyph(icon, null)
@@ -175,10 +179,24 @@ private fun Health(state: PcState) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
             for ((icon, label, percent) in facts) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Glyph(icon, null, tint = Accent)
-                Text("$percent %", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text(label, color = Quiet, fontSize = 12.sp)
+                Gauge(percent)
+                Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                    Glyph(icon, null, size = 15.dp, tint = Accent)
+                    Text(label, color = Quiet, fontSize = 12.sp)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun Gauge(percent: Int) = Box(Modifier.size(76.dp), Alignment.Center) {
+    Canvas(Modifier.size(76.dp)) {
+        val stroke = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+        val corner = Offset(stroke.width / 2, stroke.width / 2)
+        val inside = Size(size.width - stroke.width, size.height - stroke.width)
+        drawArc(Color(0x33FFEAE6), 135f, 270f, false, corner, inside, style = stroke)
+        if (percent > 0) drawArc(Accent, 135f, 270f * percent.coerceAtMost(100) / 100, false, corner, inside, style = stroke)
+    }
+    Text("$percent %", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 }

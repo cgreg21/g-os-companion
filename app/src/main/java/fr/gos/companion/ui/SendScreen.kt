@@ -34,10 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import fr.gos.companion.BuildConfig
 import fr.gos.companion.Link
 import fr.gos.companion.Pc
 import fr.gos.companion.PhoneNotices
 import fr.gos.companion.Sending
+import fr.gos.companion.Updates
 import fr.gos.companion.message
 
 private fun clipboard(context: Context) = context.getSystemService(ClipboardManager::class.java)
@@ -60,7 +62,6 @@ fun SendScreen(pc: Pc, modifier: Modifier = Modifier) {
         onDispose { Link.onClip = {} }
     }
     Column(modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-        Title("Envoyer")
         Card(Modifier.fillMaxWidth(), "Fichiers et photos") {
             Text("Ils arrivent dans les Téléchargements du PC. Aussi depuis le menu Partager de toutes les applications.", color = Quiet)
             SendingProgress()
@@ -78,6 +79,13 @@ fun SendScreen(pc: Pc, modifier: Modifier = Modifier) {
             Text(pc.name)
             Text("${pc.host} · connexion chiffrée", color = Quiet)
             TextButton({ forgetting = true }) { Text("Dissocier") }
+        }
+        Card(Modifier.fillMaxWidth(), "Application") {
+            Text("Version ${BuildConfig.VERSION_NAME}")
+            Text(Updates.release?.let { "La version ${it.version} est disponible." } ?: Updates.said ?: "Les nouvelles versions sont cherchées à l’ouverture.", color = Quiet)
+            OutlinedButton({ Updates.check(context.applicationContext, true) }, Modifier.padding(top = 10.dp), enabled = !Updates.busy) {
+                Text(if (Updates.busy) "Recherche…" else "Rechercher une mise à jour")
+            }
         }
     }
     if (forgetting) AlertDialog(

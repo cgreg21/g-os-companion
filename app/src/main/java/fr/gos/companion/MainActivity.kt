@@ -1,7 +1,7 @@
 package fr.gos.companion
 
-import android.os.Bundle
 import android.graphics.Color
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Link.hold("screen")
+        Updates.check(applicationContext)
     }
 
     override fun onStop() {

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import fr.gos.companion.DeckButton
 import fr.gos.companion.Link
-import fr.gos.companion.R
 import fr.gos.companion.message
 import fr.gos.companion.readShortcut
 
@@ -99,7 +98,7 @@ private fun Form(kind: String, label: String, example: String, type: KeyboardTyp
 }
 
 @Composable
-fun DeckMenu(button: DeckButton, canBefore: Boolean, canAfter: Boolean, onClose: () -> Unit, onMove: (Int) -> Unit, onRename: (String) -> Unit, onRemove: () -> Unit) {
+fun DeckMenu(button: DeckButton, onClose: () -> Unit, onRename: (String) -> Unit, onRemove: () -> Unit) {
     var title by remember(button.value) { mutableStateOf(button.title) }
     val close = {
         if (title.isNotBlank() && title != button.title) onRename(title.trim())
@@ -108,15 +107,6 @@ fun DeckMenu(button: DeckButton, canBefore: Boolean, canAfter: Boolean, onClose:
     AlertDialog(
         close, confirmButton = { Button(close) { Text("Terminé") } },
         dismissButton = { TextButton(onRemove) { Text("Retirer du deck") } },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(title, { title = it.take(40) }, label = { Text("Nom du bouton") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Place", Modifier.weight(1f))
-                    RoundButton(R.drawable.ic_arrow_upward, "Placer avant", size = 44.dp, enabled = canBefore) { onMove(-1) }
-                    RoundButton(R.drawable.ic_arrow_downward, "Placer après", size = 44.dp, enabled = canAfter) { onMove(1) }
-                }
-            }
-        },
+        text = { OutlinedTextField(title, { title = it.take(40) }, label = { Text("Nom du bouton") }, singleLine = true) },
     )
 }

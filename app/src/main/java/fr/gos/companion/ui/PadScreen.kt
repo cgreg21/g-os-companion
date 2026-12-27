@@ -1,21 +1,23 @@
 package fr.gos.companion.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -51,11 +54,26 @@ private const val LEFT = 1
 private const val RIGHT = 3
 private const val TAP_TIME = 220L
 
-private val KEYS = listOf(
+private val NAMES = mapOf(
     "Échap" to "Escape", "Tab" to "Tab", "←" to "Left", "↑" to "Up", "↓" to "Down", "→" to "Right", "Suppr" to "Delete",
     "Début" to "Home", "Fin" to "End", "Page ↑" to "Page_Up", "Page ↓" to "Page_Down",
 )
-private val MODIFIERS = listOf("Ctrl" to "Primary", "Alt" to "Alt", "Maj" to "Shift", "Super" to "Super")
+private val MODIFIERS = mapOf("Ctrl" to "Primary", "Alt" to "Alt", "Maj" to "Shift", "Super" to "Super")
+
+/** Under the touchpad. */
+private val ROWS = listOf(
+    listOf("Échap", "Tab", "Ctrl", "Alt", "Maj", "Super"),
+    listOf("Début", "Fin", "Page ↑", "Page ↓", "Suppr"),
+    listOf("←", "↑", "↓", "→"),
+)
+/** Beside it, when the screen is wide. */
+private val BLOCK = listOf(
+    listOf("Échap", "Tab", "Suppr"),
+    listOf("Ctrl", "Alt", "Maj", "Super"),
+    listOf("Début", "↑", "Fin"),
+    listOf("←", "↓", "→"),
+    listOf("Page ↑", "Page ↓"),
+)
 
 /** Where the orders go: to the computer, or to a test. */
 private typealias Send = (JSONObject) -> Unit
@@ -67,47 +85,60 @@ private fun Send.button(button: Int, down: Boolean) = this(message("button", "b"
 fun PadScreen(modifier: Modifier = Modifier, send: (JSONObject) -> Unit = { Link.send(it) }) {
     var modifiers by remember { mutableStateOf(emptySet<String>()) }
     fun press(key: String) {
-        send(message("keys", "s" to MODIFIERS.filter { it.second in modifiers }.joinToString("") { "<${it.second}>" } + key))
+        send(message("keys", "s" to MODIFIERS.values.filter { it in modifiers }.joinToString("") { "<$it>" } + key))
         modifiers = emptySet()
     }
-    Column(modifier, Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth().glass().pointerInput(Unit) { touchpad(send) }, Alignment.Center) {
-            Text(
-                "Un doigt : pointeur · toucher : clic\nDeux doigts : défilement · toucher : clic droit\nToucher puis glisser : déplacer",
-                Modifier.alpha(0.55f).padding(20.dp), color = Quiet, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
-            )
-        }
-        Row(Modifier.height(52.dp), Arrangement.spacedBy(10.dp)) {
-            for ((which, label) in listOf(LEFT to "Clic gauche", RIGHT to "Clic droit")) Box(
-                Modifier.weight(1f).height(52.dp).glass(RoundedCornerShape(16.dp)).pointerInput(which) {
-                    // Held, it can drag while another finger moves the pointer.
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        send.button(which, true)
-                        try {
-                            do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
-                        } finally {
-                            send.button(which, false)
-                        }
-                    }
-                }, Alignment.Center,
-            ) { Text(label, color = Quiet, fontSize = 13.sp) }
-            TypingButton { text ->
-                val key = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' || it in '0'..'9' }
-                if (modifiers.isNotEmpty() && key != null) press(key.toString()) else send(message("text", "s" to text))
+    // The way the device is held, not the room left: opening the keyboard must not move everything.
+    val beside = LocalConfiguration.current.run { orientation == Configuration.ORIENTATION_LANDSCAPE && screenWidthDp >= 600 }
+    val keys: @Composable (List<List<String>>, Modifier) -> Unit = { rows, place ->
+        Column(place, Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+            for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (label in row) {
+                    val held = MODIFIERS[label]
+                    if (held == null) Key(label, false, Modifier.weight(1f)) { press(NAMES.getValue(label)) }
+                    else Key(label, held in modifiers, Modifier.weight(1f)) { modifiers = if (held in modifiers) modifiers - held else modifiers + held }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-            for ((label, name) in MODIFIERS) Key(label, name in modifiers) { modifiers = if (name in modifiers) modifiers - name else modifiers + name }
-            for ((label, name) in KEYS) Key(label, false) { press(name) }
+    }
+    Row(modifier, Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().glass().pointerInput(Unit) { touchpad(send) }, Alignment.Center) {
+                Text(
+                    "Un doigt : pointeur · toucher : clic\nDeux doigts : défilement · toucher : clic droit\nToucher puis glisser : déplacer",
+                    Modifier.alpha(0.55f).padding(20.dp), color = Quiet, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+                )
+            }
+            Row(Modifier.height(52.dp), Arrangement.spacedBy(10.dp)) {
+                for ((which, label) in listOf(LEFT to "Clic gauche", RIGHT to "Clic droit")) Box(
+                    Modifier.weight(1f).height(52.dp).glass(RoundedCornerShape(16.dp)).pointerInput(which) {
+                        // Held, it can drag while another finger moves the pointer.
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            send.button(which, true)
+                            try {
+                                do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+                            } finally {
+                                send.button(which, false)
+                            }
+                        }
+                    }, Alignment.Center,
+                ) { Text(label, color = Quiet, fontSize = 13.sp) }
+                TypingButton { text ->
+                    val key = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' || it in '0'..'9' }
+                    if (modifiers.isNotEmpty() && key != null) press(key.toString()) else send(message("text", "s" to text))
+                }
+            }
+            if (!beside) keys(ROWS, Modifier)
         }
+        if (beside) keys(BLOCK, Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()))
     }
 }
 
 @Composable
-private fun Key(label: String, lit: Boolean, onClick: () -> Unit) = Box(
-    Modifier.height(44.dp).glass(RoundedCornerShape(12.dp), lit).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center,
-) { Text(label, fontSize = 13.sp) }
+private fun Key(label: String, lit: Boolean, modifier: Modifier, onClick: () -> Unit) = Box(
+    modifier.height(44.dp).glass(RoundedCornerShape(12.dp), lit).clickable(role = Role.Button, onClick = onClick), Alignment.Center,
+) { Text(label, fontSize = if (label.length == 1) 19.sp else 13.sp, maxLines = 1, softWrap = false) }
 
 /** Something is always written in the hidden field: Android says nothing of a deletion in an empty one. */
 private const val FILLER = "\u00A0\u00A0\u00A0\u00A0"

@@ -9,18 +9,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -92,3 +99,20 @@ fun RoundButton(@DrawableRes icon: Int, label: String, modifier: Modifier = Modi
         modifier.size(size).glass(CircleShape, lit).clickable(enabled, label, Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Glyph(icon, label, size = size * 0.5f, tint = if (enabled) Ink else Ink.copy(alpha = 0.3f)) }
+
+/** A thin line and a round handle, as in g-os. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FineSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, max: Float = 1f, enabled: Boolean = true, onEnd: () -> Unit) {
+    val state = remember(max) { SliderState(value, 0, 0f..max) }
+    state.value = value
+    Slider(
+        state, onChange, modifier, enabled, onEnd,
+        thumb = { Box(Modifier.size(20.dp).background(if (enabled) Ink else Quiet, CircleShape).border(5.dp, Accent, CircleShape)) },
+        track = {
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0x33FFEAE6))) {
+                Box(Modifier.fillMaxWidth((value / max).coerceIn(0f, 1f)).fillMaxHeight().background(Accent))
+            }
+        },
+    )
+}

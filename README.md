@@ -2,8 +2,8 @@
 
 L'application Android (téléphone et tablette, Android 10 ou plus) qui accompagne g-os sur le réseau local.
 
-- **Bureau** : musique, volume, luminosité, mode sombre, concentration, verrouillage, état du PC. Sur une tablette couchée, le deck est à côté.
-- **Deck** : des boutons pour les applications, les actions de g-os, les sites et les raccourcis. Ils sont gardés sur le PC, donc communs à tous les appareils. Plein écran possible.
+- **Bureau** : musique, volume, luminosité, mode sombre, concentration, verrouillage, état du PC. Sur une tablette, le deck est à côté (couchée) ou dessous (debout).
+- **Deck** : des boutons pour les applications, les actions de g-os, les sites et les raccourcis. Ils sont gardés sur le PC, donc communs à tous les appareils. Un appui long en prend un pour le déplacer. Plein écran possible.
 - **Pavé** : pavé tactile et clavier.
 - **Envoyer** : fichiers (aussi par le menu Partager), presse-papiers, notifications de l'appareil sur le PC.
 
@@ -18,6 +18,14 @@ donne l'empreinte du certificat du PC, la seule que l'application accepte, et un
 l'empreinte du jeton de chaque appareil. Les messages sont décrits et vérifiés dans `g-os/src/companion/models/protocol.ts`.
 Écran verrouillé, g-os est arrêté : aucune commande ne passe.
 
+## Mises à jour
+
+À l'ouverture (au plus toutes les six heures), l'application demande à GitHub la dernière release de ce dépôt. Si elle est plus récente, elle la télécharge
+en Wi-Fi, vérifie son empreinte et propose « Installer ». Android demande une fois l'autorisation d'installer des applications.
+
+Pour publier une version : augmenter `versionCode` et `versionName` dans `app/build.gradle.kts`, compiler, puis créer une release `v<versionName>`
+avec l'APK en pièce jointe. Il doit être signé avec la même clé que le précédent, sinon Android le refuse.
+
 ## Compiler
 
 Il faut un JDK 21 et le SDK Android (ici dans `~/Android`), et `sdk.dir` dans `local.properties`.
@@ -29,4 +37,7 @@ scripts/essai-liaison.py                # les tests, contre le vrai serveur de g
 ```
 
 L'APK est signé avec la clé de développement de cet ordinateur (`~/.android/debug.keystore`) : à garder pour les mises à jour.
-Les icônes sont des Material Symbols (licence Apache 2.0).
+
+## Licence
+
+[0BSD](LICENSE) : utilisation, modification et redistribution libres, sans condition. La plupart des icônes sont des Material Symbols de Google, sous licence Apache 2.0.
