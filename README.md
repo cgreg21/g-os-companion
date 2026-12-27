@@ -13,7 +13,7 @@ Préférences de g-os, page Outils, « Compagnon Android », « Afficher le code
 
 ## Comment ça marche
 
-L'autre moitié est dans [g-os-v2](https://github.com/cgreg21/g-os-v2), dossier `g-os/src/companion`. g-os lance `companion-server.js`, un programme à part (`g-os/src/companion/server`) : HTTPS et WebSocket sur le port 47820. Le code QR
+L'autre moitié est dans g-os (extension GNOME Shell, dépôt `g-os-v2`, privé pour le moment), dossier `g-os/src/companion`. g-os lance `companion-server.js`, un programme à part (`g-os/src/companion/server`) : HTTPS et WebSocket sur le port 47820. Le code QR
 donne l'empreinte du certificat du PC, la seule que l'application accepte, et un secret qui sert une fois. Le PC ne garde que
 l'empreinte du jeton de chaque appareil. Les messages sont décrits et vérifiés dans `g-os/src/companion/models/protocol.ts`.
 Écran verrouillé, g-os est arrêté : aucune commande ne passe.
